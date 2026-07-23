@@ -1,0 +1,17 @@
+circuit,range,profile_seed,search_seed,position_update,target_mode,rare_nets,paper_rare_nets,rare_net_delta,average_coverage_percent,paper_coverage_percent,coverage_delta_points,elapsed_seconds
+c880,low,42,42,bernoulli,zero-transition,50,48,2,69.94,34.98,34.96,1.2335
+c880,mid,42,42,bernoulli,zero-transition,24,28,-4,91.6667,85.57,6.0967,1.2308
+c1908,low,42,42,bernoulli,zero-transition,104,104,0,24.9327,25.73,-0.7973,2.4849
+c1908,mid,42,42,bernoulli,zero-transition,11,9,2,81.0,77.33,3.67,2.4649
+c1355,low,42,42,bernoulli,zero-transition,108,105,3,3.5926,3.39,0.2026,1.6532
+c1355,mid,42,42,bernoulli,zero-transition,5,9,-4,58.4,42.44,15.96,1.642
+c2670,low,42,42,bernoulli,zero-transition,74,78,-4,28.1081,25.41,2.6981,4.0029
+c2670,mid,42,42,bernoulli,zero-transition,131,121,10,55.1832,54.52,0.6632,3.972
+c3540,low,42,42,bernoulli,zero-transition,222,257,-35,29.7883,59.87,-30.0817,4.5545
+c3540,mid,42,42,bernoulli,zero-transition,250,222,28,25.696,27.81,-2.114,4.5842
+c5315,low,42,42,bernoulli,zero-transition,43,46,-3,32.093,36.69,-4.597,6.6443
+c5315,mid,42,42,bernoulli,zero-transition,161,155,6,45.646,50.9,-5.254,6.6677
+c6288,low,42,42,bernoulli,zero-transition,62,68,-6,36.5968,45.13,-8.5332,7.2912
+c6288,mid,42,42,bernoulli,zero-transition,224,195,29,60.0848,61.82,-1.7352,7.2732
+c7552,low,42,42,bernoulli,zero-transition,150,155,-5,23.3133,23.9,-0.5867,10.0376
+c7552,mid,42,42,bernoulli,zero-transition,173,143,30,31.4451,32.62,-1.1749,10.1498
