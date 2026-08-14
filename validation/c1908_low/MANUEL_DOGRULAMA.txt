@@ -1,0 +1,453 @@
+PATROL / c1908 — MANUEL DOĞRULAMA DOSYASI
+==========================================
+
+AMAÇ
+----
+Bu dosya iki ayrı işlemi elle kontrol etmek için hazırlanmıştır:
+
+1. Bir başlangıç bireyinin fitness değerinin nasıl hesaplandığı
+2. Tournament → parent seçimi → crossover → replacement → best güncellemesi
+
+Deney ayarları
+--------------
+Devre                 : c1908
+Giriş sayısı           : 33 bit
+Rare aralığı           : [0.0, 0.1)
+Profil vektörü         : 1000
+Profil seed            : 14
+Belirlenen rare net    : 104
+Initial population     : Her run'da 100 farklı birey
+Tournament boyutu      : 6
+İterasyon              : Her run'da 1000
+Run sayısı             : 10
+
+
+BÖLÜM A — INITIAL FITNESS KONTROLÜ
+==================================
+
+Fitness kuralı:
+
+  fitness(x) = rare_target değerine ulaşan rare netlerin sayısı
+
+Her rare net için:
+
+  simulated_value(net) == rare_target(net)  ise +1
+  simulated_value(net) != rare_target(net)  ise +0
+
+
+A1. Fitness = 0 örneği
+----------------------
+Run 1, Individual 42
+
+Vektör:
+  100011011101101000001111000001100
+
+Aktive edilen rare net:
+  Yok
+
+Hesap:
+  Eşleşen rare net sayısı = 0
+  Fitness                 = 0 / 104
+  Coverage                = 0.00%
+
+
+A2. Fitness = 1 örneği
+----------------------
+Run 1, Individual 53
+
+Vektör:
+  101011001101010101110110101000111
+
+Aktive edilen rare net:
+  2279
+
+Net 2279 profil bilgisi:
+  transition_count = 12 / 1000
+  alpha            = 0.012
+  rare_target      = 1
+
+Simülasyonda net 2279 değeri 1 olduğundan rare target sağlanır.
+
+Hesap:
+  Eşleşen rare net sayısı = 1
+  Fitness                 = 1 / 104
+  Coverage                = (1 / 104) × 100 = 0.96%
+
+
+A3. Initial best örneği: Fitness = 12
+-----------------------------------------
+Run 1, Individual 22
+
+Vektör:
+  010101110101010001001100111100010
+
+Aktive edilen 12 rare net:
+  2279 2552 2573 2688 2689 2746
+  2750 2776 2788 2789 2809 2810
+
+Elle kontrol tablosu:
+
+  Net    Transition   Alpha    Rare target   Beklenen eşleşme
+  -----  -----------  -------  ------------  ----------------
+  2279   12/1000      0.012    1             +1
+  2552    0/1000      0.000    0             +1
+  2573    0/1000      0.000    1             +1
+  2688    0/1000      0.000    0             +1
+  2689    0/1000      0.000    0             +1
+  2746   24/1000      0.024    1             +1
+  2750   24/1000      0.024    0             +1
+  2776   20/1000      0.020    1             +1
+  2788   64/1000      0.064    0             +1
+  2789   58/1000      0.058    1             +1
+  2809    8/1000      0.008    0             +1
+  2810   20/1000      0.020    0             +1
+                                               --
+  Toplam                                       12
+
+Hesap:
+  Fitness  = 12 / 104
+  Coverage = (12 / 104) × 100 = 11.54%
+
+Bu birey Run 1 başlangıç population'ındaki en yüksek fitness'a sahiptir.
+Dolayısıyla Run 1 için initial_best_fitness = 12'dir.
+
+
+BÖLÜM B — BİR İTERASYONU ELLE KONTROL ETME
+===========================================
+
+B1. Run 1, Iteration 1: Replacement var, best değişimi yok
+----------------------------------------------------------------
+
+1. Random seçilen altı farklı tournament adayı:
+
+   83, 40, 18, 29, 21, 90
+
+   Aday 83
+     fitness : 1
+     vector  : 100110110100110001100111000111011
+
+   Aday 40
+     fitness : 1
+     vector  : 101101000111001011010110001101011
+
+   Aday 18
+     fitness : 1
+     vector  : 001000101001000011000110010011011
+
+   Aday 29
+     fitness : 4
+     vector  : 110111101010110000011110100110010
+
+   Aday 21
+     fitness : 1
+     vector  : 000000110110011100011101111101011
+
+   Aday 90
+     fitness : 1
+     vector  : 101010101101011100111000100001011
+
+2. Bu altı aday arasındaki en iyi iki birey:
+
+   Parent 1 = Individual 29, fitness = 4
+   Parent 2 = Individual 83, fitness = 1
+
+3. Kötü parent:
+
+   1 < 4 olduğu için bad_parent = Individual 83
+   bad_parent_fitness = 1
+
+4. Uniform crossover ile üretilen child:
+
+   110110110000110001001111000110011
+
+5. Child simüle edilir:
+
+   child_fitness = 1
+
+6. Replacement kontrolü:
+
+   child_fitness >= bad_parent_fitness
+   1 >= 1  → DOĞRU
+
+   Child population'da duplicate değildir.
+   Bu nedenle Individual 83 yerine child yerleştirilir.
+   replacements sayacı +1 artar.
+
+7. Best kontrolü:
+
+   O andaki best fitness = 12
+   child fitness         = 1
+
+   1 > 12 → YANLIŞ
+
+   Dolayısıyla best değişmez:
+   best_fitness_after = 12
+
+Özet:
+  replaced    = 1
+  best_changed = 0
+
+
+B2. Run 1, Iteration 21: Child yeni best oluyor
+------------------------------------------------------
+
+Tournament adayları:
+  33, 59, 75, 13, 48, 100
+
+Aday 33
+  fitness : 11
+  vector  : 111011011010111100001000100110010
+
+Aday 59
+  fitness : 1
+  vector  : 111100100010100000110000110101110
+
+Aday 75
+  fitness : 1
+  vector  : 100010010111110101001001000101011
+
+Aday 13
+  fitness : 1
+  vector  : 000100110011101111100010001001001
+
+Aday 48
+  fitness : 1
+  vector  : 111001010100011101001100100111010
+
+Aday 100
+  fitness : 1
+  vector  : 110111101111111110000000000110001
+
+Parent 1:
+  Individual 33, fitness = 11
+
+Parent 2:
+  Individual 59, fitness = 1
+
+Bad parent:
+  Individual 59, fitness = 1
+
+Child:
+  111101001010110000001000110110110
+
+Child fitness:
+  19
+
+Replacement:
+  19 >= 1 → child kötü parent'ın yerini alır.
+
+Best kontrolü:
+  Önceki best = 12
+  Child       = 19
+  19 > 12 → yeni best
+
+Özet:
+  replaced          = 1
+  best_changed      = 1
+  best_fitness_after = 19
+
+
+B3. Run 1, Iteration 197: Duplicate child reddediliyor
+--------------------------------------------------------------
+
+Tournament adayları:
+  3, 85, 81, 88, 29, 92
+
+Aday 3
+  fitness : 1
+  vector  : 111111111010110001011110101000110
+
+Aday 85
+  fitness : 11
+  vector  : 010111101010110000001110111101010
+
+Aday 81
+  fitness : 1
+  vector  : 110111101010110000111010111000010
+
+Aday 88
+  fitness : 1
+  vector  : 000000000001001001001101100111110
+
+Aday 29
+  fitness : 11
+  vector  : 010111101010110000001110111100010
+
+Aday 92
+  fitness : 1
+  vector  : 000110000010111000001000010101000
+
+Parent fitness değerleri:
+  Parent 1 = Aday 85, fitness 11
+  Parent 2 = Aday 29, fitness 11
+
+Child vector:
+  010111101010110000001110111101010
+
+Child fitness:
+  11
+
+Child population'da zaten bulunduğu için replacement yapılmaz.
+Bu kontrol population'ın farklı bireylerden oluşmasını korur.
+
+Özet:
+  child_duplicate = 1
+  replaced        = 0
+  best_changed    = 0
+
+
+B4. CROSSOVER'I İLK 5 BİTTE TEK TEK İZLEME
+===========================================
+
+Uniform crossover bütün bit aralığında uygulanır:
+
+  Crossover bit aralığı = 0-32
+  Mask = 1 ise bit Parent 1'den alınır.
+  Mask = 0 ise bit Parent 2'den alınır.
+
+
+Örnek 1 — Run 1, Iteration 8
+--------------------------------
+
+Seçilen altı aday:
+  98, 39, 18, 94, 51, 30
+
+Altı tournament adayının ayrıntıları:
+
+  Aday  Fitness  Activated rare nets  Vektör
+  ----  -------  -------------------  ---------------------------------
+   98      1      2279                 001100001111111000111010101111001
+   39      1      2279                 100000110100110001100010001101011
+   18      1      2279                 000000100001000001010001010011101
+   94      1      2279                 110110101110110100000010011000010
+   51      1      2279                 110110111000101011001111000011101
+   30      1      2279                 010000000111011010110101001001011
+
+Altı adayın fitness'ı eşit olduğu için random seçim sırasındaki ilk iki
+aday Parent 1 ve Parent 2 olur: Individual 98 ve Individual 39.
+
+Parent 1 — Individual 98:
+  Fitness             : 1
+  Activated rare nets : 2279
+  Vektör              : 001100001111111000111010101111001
+
+Parent 2 — Individual 39:
+  Fitness             : 1
+  Activated rare nets : 2279
+  Vektör              : 100000110100110001100010001101011
+
+Crossover maskesi:
+  011010111101000011110000101100001
+
+İlk 5 bitin seçimi:
+
+  Bit   P1   P2   Mask   Seçilen     Child biti
+  ---   --   --   ----   ----------  ----------
+   0     0    1     0    Parent 2        1
+   1     0    0     1    Parent 1        0
+   2     1    0     1    Parent 1        1
+   3     1    0     0    Parent 2        0
+   4     0    0     1    Parent 1        0
+
+İlk beş child biti:
+  10100
+
+Tam child:
+  101000001101110000110010101101011
+
+Child sonucu:
+  Fitness             : 1
+  Activated rare nets : 2279
+  Replacement         : Evet
+  Best değişti mi?    : Hayır; best 12 olarak kaldı
+
+
+Örnek 2 — Run 1, Iteration 42
+---------------------------------
+
+Seçilen altı aday:
+  53, 43, 38, 28, 59, 14
+
+Altı tournament adayının ayrıntıları:
+
+  Aday  Fitness  Activated rare nets  Vektör
+  ----  -------  -------------------  ---------------------------------
+   53      1      2279                 101011001101010101110110101000111
+   43      1      2279                 000011010001011010000111100000010
+   38      1      2279                 100101001100100101001011101001111
+   28      1      2279                 101010000000010000001111011101000
+   59     19      aşağıdaki 19 net      111101001010110000001000110110110
+   14      1      2279                 000101001101100011111100010000011
+
+Individual 59 fitness 19 ile birinci parent olur. Fitness 1 olan adaylar
+arasından seçim sırasındaki ilk aday Individual 53 ikinci parent olur.
+
+Parent 1 — Individual 59:
+  Fitness : 19
+  Activated rare nets:
+    2279 2614 2658 2737 2738 2746 2750 2776 2788 2789
+    2810 2815 2821 2829 2853 2858 2860 2862 2863
+  Vektör:
+    111101001010110000001000110110110
+
+Parent 2 — Individual 53:
+  Fitness             : 1
+  Activated rare nets : 2279
+  Vektör              : 101011001101010101110110101000111
+
+Crossover maskesi:
+  101000101110010000101010001100110
+
+İlk 5 bitin seçimi:
+
+  Bit   P1   P2   Mask   Seçilen     Child biti
+  ---   --   --   ----   ----------  ----------
+   0     1    1     1    Parent 1        1
+   1     1    0     0    Parent 2        0
+   2     1    1     1    Parent 1        1
+   3     1    0     0    Parent 2        0
+   4     0    1     0    Parent 2        1
+
+İlk beş child biti:
+  10101
+
+Tam child:
+  101011001011010101011100100100111
+
+Child sonucu:
+  Fitness             : 1
+  Activated rare nets : 2279
+  Bad parent          : Individual 53, fitness 1
+  Replacement         : Evet
+  Best değişti mi?    : Hayır; best 19 olarak kaldı
+
+
+SONUÇLARI NEREDEN KONTROL EDECEĞİZ?
+===================================
+
+Net transition ve rare target bilgileri:
+  validation/c1908_low/net_transitions.csv
+
+Run 1 başlangıç bireyleri ve fitness değerleri:
+  validation/tournament/c1908_low/run_01_initial_population.csv
+
+Run 1'in 1000 seçim/crossover/replacement adımı:
+  validation/tournament/c1908_low/run_01_iterations.csv
+
+On run'ın initial ve final best değerleri:
+  validation/tournament/c1908_low/summary.csv
+
+
+KISA MANUEL KONTROL LİSTESİ
+===========================
+
+[ ] Vektör 33 bit mi?
+[ ] Rare net listesi 104 eleman mı?
+[ ] Her activated rare netin simulated value'su rare_target'a eşit mi?
+[ ] Fitness, eşleşen rare net sayısına eşit mi?
+[ ] Tournament'taki altı indeks birbirinden farklı mı?
+[ ] En yüksek fitness'lı iki aday parent seçilmiş mi?
+[ ] Child'ın her biti iki parent'tan birinden mi gelmiş?
+[ ] Düşük fitness'lı parent bad_parent seçilmiş mi?
+[ ] child_fitness >= bad_parent_fitness ise replacement doğru mu?
+[ ] child_fitness > previous_best ise best doğru güncellenmiş mi?

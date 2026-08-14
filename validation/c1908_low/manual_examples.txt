@@ -1,0 +1,37 @@
+Circuit: c1908
+Range: [0.0, 0.1)
+Profile samples/seed: 1000/14
+Unique population size/seed: 100/42
+Rare nets: 104
+
+Manual rule: simulate the vector; for every rare net compare actual value with rare_target; each equality contributes +1.
+
+Individual 1
+  vector: 001000001000000010110011100100101
+  activated rare nets: 2279
+  fitness: 1 / 104
+  coverage: 0.96%
+
+Individual 2
+  vector: 110101011000010001111011010000111
+  activated rare nets: 2279
+  fitness: 1 / 104
+  coverage: 0.96%
+
+Individual 3
+  vector: 010001110010111010011110010000010
+  activated rare nets: 2279
+  fitness: 1 / 104
+  coverage: 0.96%
+
+Individual 4
+  vector: 111100110110101001001001100110000
+  activated rare nets: 2279
+  fitness: 1 / 104
+  coverage: 0.96%
+
+Individual 6
+  vector: 110010110001111100011000010101100
+  activated rare nets: 2279
+  fitness: 1 / 104
+  coverage: 0.96%
