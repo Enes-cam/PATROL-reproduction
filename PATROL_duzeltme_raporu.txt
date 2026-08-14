@@ -1,0 +1,524 @@
+PATROL UYGULAMASINDA YAPILAN DÜZELTMELER VE MEVCUT DURUM
+======================================================================
+
+1. ÇALIŞMANIN AMACI
+----------------------------------------------------------------------
+
+Bu çalışmanın amacı, kaynak kodu yayımlanmamış olan PATROL algoritmasını
+makaledeki sözde kodlar, denklemler ve deney parametrelerinden yeniden
+oluşturarak makalede verilen sonuçlarla karşılaştırmaktır.
+
+PATROL ve SHIELD çalışmalarının aynı araştırma çizgisinin devamı olması
+nedeniyle, PATROL makalesinde açıklanmayan bazı uygulama ayrıntılarını anlamak
+için SHIELD’in yayımlanmış kaynak kodundan yararlanılmıştır. Bununla birlikte,
+SHIELD’e özgü DFS, velocity clamping ve dinamik parametre ayarlama gibi
+geliştirmeler ana PATROL uygulamasına dahil edilmemiştir.
+
+Önceki uygulamadaki farklı deneme dosyaları kaldırılmış ve çalışma tek bir yapı
+altında yeniden hazırlanmıştır.
+
+
+2. PREPROCESSING KISMI
+----------------------------------------------------------------------
+
+2.1. Önceki durum
+
+Önceki uygulamada .bench parser, devre simülasyonu, switching activity hesabı
+ve rare-gate çıkarımı SHIELD’e benzer şekilde gerçekleştirilmekteydi. Bununla
+birlikte aşağıdaki problemler bulunmaktaydı:
+
+- Rare-gate aralıklarının sınırları net değildi.
+- 0 < alpha <= 0.1 koşulu kullanıldığı için switching activity değeri tam
+  olarak sıfır olan netler dışarıda kalabiliyordu.
+- Bütün işlemler global random state kullandığı için fonksiyonların
+  çalıştırılma sırası rare-gate listesini değiştirebiliyordu.
+- Aynı deney aynı şekilde tekrar üretilemiyordu.
+- Rare logic value’nun nasıl belirleneceği açık biçimde ayrılmamıştı.
+- C1355, C6288 ve C7552 benchmark dosyaları eksikti.
+
+2.2. Yapılan değişiklikler
+
+Preprocessing kısmı yeniden yazılmış ve aşağıdaki aşamalara ayrılmıştır:
+
+1. .bench dosyasının okunması,
+2. kapıların topolojik olarak sıralanması,
+3. 1000 rastgele test vektörünün üretilmesi,
+4. ardışık vektörler arasındaki 0→1 ve 1→0 geçişlerinin sayılması,
+5. her net için yaklaşık switching activity değerinin hesaplanması,
+6. seçilen alpha aralığına göre rare-net listesinin çıkarılması.
+
+Switching activity şu şekilde hesaplanmaktadır:
+
+alpha_i = Net_i üzerindeki geçiş sayısı / uygulanan rastgele vektör sayısı
+
+PATROL makalesindeki deney açıklamasına göre iki aralık kullanılmaktadır:
+
+0 <= alpha < 0.1
+
+ve
+
+0.1 <= alpha < 0.2
+
+Kodda bunlar sırasıyla “low” ve “mid” olarak adlandırılmıştır.
+
+Makalede tabloların aralıkları (0.1, 0] ve (0.2, 0.1] şeklinde ters sırada
+yazılmıştır. Ancak açıklama metninde “below 0.1” ve “between 0.1 and 0.2”
+ifadeleri kullanıldığı için standart aralık yorumu uygulanmıştır.
+
+2.3. Random seed ayrımı
+
+Rare-net profillemesi ile PSO/GA araması birbirinden ayrılmıştır:
+
+- profile_seed: 1000 vektörlük rare-net profillemesini kontrol eder.
+- search_seed: PSO aramasını kontrol eder.
+- GA için ayrı bir random generator kullanılır.
+
+Bu sayede preprocessing sonucu deneyin başka bir kısmının kaç random sayı
+kullandığına bağlı olmaktan çıkarılmıştır.
+
+2.4. Elde edilen sonuçlar
+
+Seed 42 ile bazı devrelerde makaledeki rare-net sayılarına oldukça yakın
+sonuçlar elde edilmiştir:
+
+Devre ve aralık        Uygulama    Makale
+C880 düşük                 50         48
+C880 orta                  24         28
+C1908 düşük               104        104
+C2670 düşük                74         78
+C5315 düşük                43         46
+C7552 düşük               150        155
+
+Preprocessing’in random örneklemeye duyarlı olduğu görülmüştür. Örneğin C880
+için profile_seed=37 kullanıldığında:
+
+Düşük aralık: 48 rare net
+Orta aralık : 28 rare net
+
+elde edilmiştir. Bu sayılar makaledeki C880 değerleriyle tam olarak aynıdır.
+
+2.5. Henüz tamamlanmayan doğrulama
+
+SHIELD ile her gate için aşağıdaki bilgileri satır satır karşılaştıran otomatik
+rapor henüz hazırlanmamıştır:
+
+- 0→1 geçiş sayısı,
+- 1→0 geçiş sayısı,
+- toplam transition sayısı,
+- alpha değeri,
+- rare olup olmadığı.
+
+Dolayısıyla preprocessing mantığı SHIELD ile uyumlu hale getirilmiş ve devre
+seviyesinde rare-net sayıları karşılaştırılmış olsa da aynı seed altında
+gate-by-gate liste eşitliği henüz kesin olarak doğrulanmamıştır.
+
+Bu, yapılması gereken önemli sonraki çalışmalardan biridir.
+
+
+3. PSO POSITION UPDATE PROBLEMİ
+----------------------------------------------------------------------
+
+3.1. Önceki uygulamadaki problem
+
+Önceki uygulamada hız sigmoid fonksiyonundan geçirildikten sonra şu şekilde
+binary değere dönüştürülüyordu:
+
+binary_velocity = 1 if sigmoid(velocity) >= 0.5 else 0
+
+Ancak matematiksel olarak:
+
+sigmoid(v) >= 0.5 ancak ve ancak v >= 0
+
+olduğundan, bu işlem sigmoid tabanlı olasılıksal bir seçim yapmıyordu. Yalnızca
+hızın pozitif veya negatif olmasına bakıyordu.
+
+Daha sonra position şu şekilde güncelleniyordu:
+
+position = position + binary_velocity
+
+Binary velocity sadece 0 veya 1 olabildiği için position değerleri:
+
+0, 1, 2, 3, 4, ...
+
+şeklinde büyüyebiliyor ve test vektörü binary olmaktan çıkıyordu.
+
+Bunu engellemek için önceki denemelerden birinde sonradan clipping eklenmişti:
+
+position = clip(position + binary_velocity, 0, 1)
+
+Ancak bu durumda da:
+
+- 0→1 geçişi mümkündü,
+- 1→0 geçişi mümkün değildi.
+
+Bu nedenle parçacıkların bitleri zamanla yalnızca 1 yönüne hareket ediyordu.
+Yapılan kısa bir deneyde C880 için PSO’nun ürettiği 60 bitlik global-best
+vektörün 58 biti 1 olmuştu. Bu sonuç, “clip uygulandığında bitler yalnızca 1’e
+gidiyor olabilir” ihtimalini doğrulamıştır.
+
+3.2. Yapılan düzeltme
+
+PATROL makalesi sigmoid dönüşümünde NumPy rand fonksiyonundan söz etmektedir.
+Bu nedenle ana uygulamada binary PSO position update şu şekilde yorumlanmıştır:
+
+P(x_i,d = 1) = sigmoid(v_i,d)
+
+Kod karşılığı:
+
+new_bit = 1 if random_value < sigmoid(velocity) else 0
+
+Bu güncellemede her bit, hızdan hesaplanan olasılığa göre yeniden 0 veya 1
+seçilmektedir. Böylece:
+
+- 0→1 mümkündür,
+- 1→0 mümkündür,
+- bütün position değerleri binary kalır,
+- sonradan clipping uygulanmasına gerek kalmaz.
+
+3.3. SHIELD position update farkı
+
+SHIELD’in yayımlanan aktif kodunda farklı bir binary güncelleme bulunmaktadır:
+
+if random_value < sigmoid(velocity):
+    bit = 1 - bit
+
+Burada koşul sağlanırsa mevcut bit ters çevrilmektedir.
+
+PATROL makalesinin metni ile SHIELD’in aktif kodu tam olarak aynı olmadığından
+iki yöntem birbirinden ayrılmıştır:
+
+- bernoulli: PATROL için kullanılan ana rekonstrüksiyon,
+- flip: SHIELD kaynak kodundaki güncelleme.
+
+Ana PATROL deneylerinde bernoulli kullanılmaktadır. flip yalnızca ayrı bir
+duyarlılık deneyi olarak çalıştırılmaktadır.
+
+
+4. PATROL’E AİT OLMAYAN EKLEMELERİN KALDIRILMASI
+----------------------------------------------------------------------
+
+Önceki uygulamada position problemini çözmek amacıyla PATROL makalesinde
+bulunmayan bazı özellikler eklenmişti.
+
+4.1. Velocity clamping
+
+Hızın belirli bir aralığa sıkıştırılması:
+
+velocity = max(-vmax, min(vmax, velocity))
+
+PATROL’de bulunmamaktadır. Bu yöntem SHIELD makalesinde geliştirme olarak
+sunulmuştur. Yeni ana PATROL uygulamasından kaldırılmıştır.
+
+4.2. Azalan inertia weight
+
+Önceki denemede inertia değeri iterasyon boyunca yaklaşık 0.9’dan 0.4’e
+düşürülüyordu.
+
+PATROL makalesi sabit:
+
+inertia weight = 0.7
+
+kullanmaktadır. Dinamik inertia SHIELD’e özgü bir geliştirmedir. Yeni
+uygulamada inertia bütün PSO süresince sabit 0.7 olarak tutulmaktadır.
+
+4.3. Position clipping
+
+Position değerini [0,1] aralığına sıkıştıran clipping işlemi, hatalı position
+toplama yöntemini sınırlandırmak için eklenmişti.
+
+Yeni binary position update doğrudan 0/1 ürettiği için clipping tamamen
+kaldırılmıştır.
+
+Sonuç olarak ana deneyde PATROL parametreleri şu şekilde kullanılmaktadır:
+
+Particle sayısı  : 50
+Iteration sayısı : 100
+Inertia weight   : 0.7
+Cognitive weight : 1.1
+Social weight    : 1.1
+
+
+5. PSO’NUN GERÇEKTEN ARAMA YAPIP YAPMADIĞI
+----------------------------------------------------------------------
+
+5.1. Yapılan kontroller
+
+Yeni uygulamada aşağıdaki temel kontroller yapılmıştır:
+
+- PSO position değerlerinin bütün iterasyonlar boyunca binary kalması,
+- global-best ve personal-best mekanizmalarının güncellenmesi,
+- aynı seed ile aynı sonucun tekrar üretilebilmesi,
+- hatalı position toplama nedeniyle değerlerin 2,3,4... olmaması,
+- clipping nedeniyle bitlerin yalnızca 1 yönüne gitmemesi.
+
+Bu kontroller sonucunda önceki tek yönlü position problemi çözülmüştür.
+
+5.2. Henüz eklenmeyen diversity ölçümleri
+
+Önerilen şu ölçümler henüz standart deney çıktısına eklenmemiştir:
+
+- Her iterasyondaki benzersiz particle sayısı,
+- Particle’lar arasındaki ortalama Hamming distance,
+- Global-best’e olan ortalama Hamming distance,
+- Aynı vektöre dönüşen particle oranı,
+- İterasyon bazında population diversity değişimi.
+
+Dolayısıyla yeni position update’in önceki hatayı giderdiği doğrulanmıştır;
+fakat population’ın hangi hızla yakınsadığını gösteren ayrıntılı diversity
+grafiği henüz oluşturulmamıştır.
+
+Bu konu “çözüldü” olarak değil, “temel hata düzeltildi, ayrıntılı yakınsama
+analizi sıradaki aşama” olarak değerlendirilmelidir.
+
+
+6. GA BAŞLANGICI
+----------------------------------------------------------------------
+
+6.1. Makaledeki başlangıç
+
+PATROL Algorithm 2’de GA şu şekilde başlatılmaktadır:
+
+test_vectors = [gbest, copy(gbest)]
+
+Yeni ana uygulamada sözde koda sadık kalınarak bu davranış korunmuştur.
+
+6.2. Bu başlangıcın problemi
+
+İki başlangıç vektörü içerik olarak aynıdır. Dolayısıyla ilk crossover işlemi
+yeni genetik bilgi üretemez.
+
+parent1 = gbest
+parent2 = gbest
+
+olduğunda crossover sonucu:
+
+child1 = gbest
+child2 = gbest
+
+olur.
+
+GA’daki mutation rate:
+
+MR = 0.001
+
+olarak verilmiştir. Bu, bit başına yüzde 0.1 mutasyon olasılığıdır.
+
+C880 60 girişli olduğundan bir çocukta beklenen mutasyon sayısı:
+
+60 × 0.001 = 0.06 bit
+
+olur. Bu nedenle çocukların büyük çoğunluğunda hiç mutasyon gerçekleşmemesi
+mümkündür. Sonuç olarak GA’nın ürettiği 100 vektör birbirine oldukça benzer
+kalabilir.
+
+6.3. Mevcut karar
+
+Ana amaç makaledeki algoritmayı yeniden üretmek olduğu için ana PATROL
+uygulamasında GA hâlâ iki gbest kopyasıyla başlamaktadır.
+
+Bu davranışı doğrudan değiştirmek makaledeki Algorithm 2’den uzaklaşmak
+anlamına gelecektir.
+
+6.4. Henüz yapılmayan alternatif deney
+
+Önerilen:
+
+GA başlangıcı = PSO tarafından bulunan farklı best_individuals
+
+varyantı henüz ana kodda uygulanmamıştır.
+
+Bu varyant ayrı bir deney olarak uygulanmalıdır. Karşılaştırılması gereken iki
+yöntem şunlardır:
+
+1. GA-paper: [gbest, copy(gbest)] ile başlangıç,
+2. GA-diverse: PSO’nun farklı best_individuals vektörleriyle başlangıç.
+
+Bu karşılaştırmada aşağıdaki değerler ölçülmelidir:
+
+- GA başlangıcındaki benzersiz vektör sayısı,
+- GA sonundaki benzersiz vektör sayısı,
+- Ortalama Hamming distance,
+- Ortalama coverage,
+- En iyi coverage,
+- Çalışma süresi.
+
+
+7. FITNESS VE COVERAGE HESAPLAMASINDAKİ DÜZELTMELER
+----------------------------------------------------------------------
+
+7.1. Fitness
+
+Bir test vektörünün fitness değeri, hedef rare değerine getirilen rare-net
+sayısı olarak hesaplanmaktadır:
+
+Fitness(x) = sum(i in R) [V_i(x) = r_i]
+
+Burada:
+
+- R: rare-net kümesi,
+- V_i(x): test vektörü uygulandığında netin değeri,
+- r_i: net için hedeflenen rare değer.
+
+PATROL makalesi rare value’nun nasıl çıkarıldığını açıkça vermemektedir.
+SHIELD kodundaki fitness yaklaşımına dayanarak ana uygulamada tamamen sıfır
+giriş vektörü referans alınmaktadır. Bir rare net için hedef değer, sıfır
+girişte oluşan değerin tersi olarak belirlenmektedir.
+
+Alternatif olarak 1000 örnek içinde daha az görülen logic value’nun hedef
+seçildiği minority modu da bulunmaktadır. İki yöntem ayrı etiketlenmiştir.
+
+7.2. Önceki coverage problemi
+
+Önceki uygulamanın ana çıktısında yalnızca en iyi tek vektörün coverage değeri
+raporlanıyordu:
+
+Coverage_best = max Fitness(x) / |R| × 100
+
+Ancak PATROL makalesinin Figure 2 açıklamasında “average coverage of 100 test
+vectors” ifadesi kullanılmaktadır.
+
+7.3. Yeni coverage hesabı
+
+Ana karşılaştırma değeri 100 GA vektörünün ortalama fitness’ı olarak
+hesaplanmaktadır:
+
+Average Coverage =
+100 vektörün toplam fitness’ı / (100 × rare-net sayısı) × 100
+
+Ayrıca teşhis amacıyla aşağıdaki üç ölçüm birbirinden ayrılmıştır:
+
+- average_coverage_percent: 100 vektörün ortalama coverage’ı,
+- best_vector_coverage_percent: en iyi tek vektörün coverage’ı,
+- suite_coverage_percent: bütün test suite’in birleşik rare-net coverage’ı.
+
+Böylece farklı coverage tanımları tek bir değer gibi kullanılmamaktadır.
+
+
+8. TEST VE DOĞRULAMA ALTYAPISI
+----------------------------------------------------------------------
+
+Yeni uygulamaya algoritmadan bağımsız yazılım testleri eklenmiştir. Bunlar
+PATROL makalesinin parçası değildir; kodun hatalı davranmasını önlemek amacıyla
+kullanılmaktadır.
+
+Kontrol edilen özellikler:
+
+- .bench parser’ın devreyi doğru okuması,
+- simülatörün sadece binary sonuç üretmesi,
+- yanlış uzunluktaki test vektörünün reddedilmesi,
+- binary olmayan giriş değerlerinin reddedilmesi,
+- DFF içeren sequential devrelerin reddedilmesi,
+- aynı seed ile aynı preprocessing sonucunun elde edilmesi,
+- PSO çıktılarının binary kalması,
+- GA’nın istenen sayıda binary vektör üretmesi.
+
+Bütün testler başarılıdır.
+
+
+9. İLK DENEY SONUÇLARI
+----------------------------------------------------------------------
+
+Makaledeki sekiz ISCAS-85 devresinin her biri iki alpha aralığında
+çalıştırılmıştır. Böylece toplam 16 deney elde edilmiştir.
+
+Seed 42 ile elde edilen bazı karşılaştırmalar:
+
+Devre ve aralık        Yeni uygulama    PATROL makalesi
+C1908 düşük               24.93%            25.73%
+C1355 düşük                3.59%             3.39%
+C2670 düşük               28.11%            25.41%
+C2670 orta                55.18%            54.52%
+C3540 orta                25.70%            27.81%
+C7552 düşük               23.31%            23.90%
+C7552 orta                31.45%            32.62%
+
+Toplam 16 satırın 10 tanesinde yeni uygulamanın sonucu makaledeki değere 6
+yüzde puanı içerisindedir.
+
+En büyük sapmalar:
+
+Devre ve aralık        Yeni uygulama    PATROL makalesi
+C880 düşük                69.94%            34.98%
+C3540 düşük               29.79%            59.87%
+
+C880’de seed 37 kullanıldığında rare-net sayıları makaleyle tam eşleşmesine
+rağmen düşük aralık coverage değeri yaklaşık yüzde 66.73 çıkmaktadır. Bu durum,
+farkın yalnızca random seed’den kaynaklanmadığını göstermektedir.
+
+Muhtemel kalan nedenler:
+
+- PATROL’ün yayımlanmayan binary position update ayrıntısı,
+- gerçek kodda kullanılan rare-value tanımı,
+- yazarların coverage hesaplama yöntemi,
+- PSO’dan GA’ya aktarılan gerçek population,
+- makaledeki sözde kod ile deneylerde kullanılan kod arasındaki fark,
+- açıklanmayan random seed veya tekrar sayısı.
+
+
+10. ÖNERİLERE GÖRE MEVCUT DURUM
+----------------------------------------------------------------------
+
+Öneri: Preprocessing’i SHIELD ile doğrulama
+Durum: Kısmen tamamlandı.
+Açıklama: Mantık ve devre düzeyindeki rare-net sayıları karşılaştırıldı;
+gate-by-gate otomatik eşleştirme henüz yapılmadı.
+
+Öneri: PSO position update’i yeniden inceleme
+Durum: Temel sorun çözüldü.
+Açıklama: Tek yönlü clipping/toplama kaldırıldı ve olasılıksal binary
+güncelleme getirildi.
+
+Öneri: Particle’ları birkaç iterasyon yazdırma
+Durum: Kısmen yapıldı.
+Açıklama: Eski yöntemin bitleri 1’e götürdüğü doğrulandı; yeni yöntemin
+ayrıntılı iterasyon raporu henüz standartlaştırılmadı.
+
+Öneri: PSO diversity ölçümü
+Durum: Henüz tamamlanmadı.
+Açıklama: Unique particle ve Hamming-distance ölçümleri eklenecek.
+
+Öneri: GA başlangıcını değerlendirme
+Durum: Problem analiz edildi.
+Açıklama: Ana uygulama makaleye sadık kaldı; best_individuals ile başlayan
+alternatif deney henüz eklenmedi.
+
+Öneri: SHIELD ve PATROL özelliklerini ayırma
+Durum: Tamamlandı.
+Açıklama: DFS, velocity clamp ve dinamik inertia ana PATROL deneyinden
+çıkarıldı.
+
+Öneri: Coverage tanımını netleştirme
+Durum: Tamamlandı.
+Açıklama: Ortalama, en iyi tek vektör ve birleşik suite coverage birbirinden
+ayrıldı.
+
+Öneri: Deneylerin tekrar üretilebilirliği
+Durum: Tamamlandı.
+Açıklama: Profil ve arama seed’leri ayrıldı ve bütün çıktılarda raporlanıyor.
+
+
+11. SONUÇ
+----------------------------------------------------------------------
+
+Önceki uygulamadaki en önemli hata, binary PSO position update’in doğru
+yapılmamasıydı. Sigmoid sonucu deterministik olarak 0/1’e çevriliyor, ardından
+position’a ekleniyordu. Clipping uygulanmadığında position binary aralıktan
+çıkıyor; clipping uygulandığında ise bitler yalnızca 0→1 yönünde ilerliyordu.
+
+Yeni uygulamada bu yapı kaldırılmış ve sigmoid sonucunun olasılık olarak
+kullanıldığı binary PSO güncellemesi uygulanmıştır. SHIELD’e özgü velocity
+clamping ve dinamik inertia gibi özellikler PATROL ana deneyinden ayrılmıştır.
+Random state kontrol altına alınmış, coverage hesabı netleştirilmiş ve sekiz
+benchmarkın tamamı çalıştırılmıştır.
+
+Bununla birlikte çalışma tamamen sonuçlanmış değildir. Özellikle aşağıdaki üç
+deney hâlâ gereklidir:
+
+1. SHIELD ile gate-by-gate preprocessing karşılaştırması,
+2. iterasyon bazında PSO population diversity analizi,
+3. GA’nın best_individuals ile başlatıldığı alternatif deney.
+
+Mevcut sonuçlar uygulamanın genel davranışının PATROL’e yaklaştığını
+göstermektedir. Ancak C880-low ve C3540-low sonuçlarındaki büyük farklar,
+makalede açıklanmayan veya sözde koddan farklı uygulanmış ayrıntılar
+bulunduğuna işaret etmektedir.

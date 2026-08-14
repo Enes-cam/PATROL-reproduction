@@ -1,0 +1,145 @@
+CROSSOVER'I GÖZLE KONTROL — RUN 1 / ITERATION 42
+=================================================
+
+1) RANDOM SEÇİLEN 6 TOURNAMENT ADAYI
+-------------------------------------
+
+Aday 53
+  fitness : 1
+  rare    : 2279
+  vector  : 101011001101010101110110101000111
+
+Aday 43
+  fitness : 1
+  rare    : 2279
+  vector  : 000011010001011010000111100000010
+
+Aday 38
+  fitness : 1
+  rare    : 2279
+  vector  : 100101001100100101001011101001111
+
+Aday 28
+  fitness : 1
+  rare    : 2279
+  vector  : 101010000000010000001111011101000
+
+Aday 59
+  fitness : 19
+  rare    : 2279 2614 2658 2737 2738 2746 2750 2776 2788 2789
+            2810 2815 2821 2829 2853 2858 2860 2862 2863
+  vector  : 111101001010110000001000110110110
+
+Aday 14
+  fitness : 1
+  rare    : 2279
+  vector  : 000101001101100011111100010000011
+
+
+2) EN İYİ İKİ ADAYI PARENT SEÇ
+--------------------------------
+
+En yüksek fitness:
+  Aday 59, fitness 19 → Parent 1
+
+İkinci en yüksek fitness:
+  Diğer beş adayın fitness'ı 1 ve eşittir.
+  Random tournament sırasındaki ilk eşit aday olan Aday 53 → Parent 2
+
+PARENT 1 (Aday 59)
+  fitness : 19
+  vector  : 111101001010110000001000110110110
+
+PARENT 2 (Aday 53)
+  fitness : 1
+  vector  : 101011001101010101110110101000111
+
+
+3) UNIFORM CROSSOVER MASKESİ
+-----------------------------
+
+Bit aralığı:
+  0-32
+
+Kural:
+  mask = 1 → P1'in bitini al
+  mask = 0 → P2'nin bitini al
+
+P1   : 111101001010110000001000110110110
+P2   : 101011001101010101110110101000111
+MASK : 101000101110010000101010001100110
+CHILD: 101011001011010101011100100100111
+
+
+4) İLK 5 BİTİ TEK TEK KONTROL ET
+---------------------------------
+
+             Bit 0   Bit 1   Bit 2   Bit 3   Bit 4
+             -----   -----   -----   -----   -----
+P1              1       1       1       1       0
+P2              1       0       1       0       1
+Mask            1       0       1       0       0
+Seçilen        P1      P2      P1      P2      P2
+Child           1       0       1       0       1
+
+Kontrol:
+  Bit 0: mask 1 → P1'den 1 alındı → child 1
+  Bit 1: mask 0 → P2'den 0 alındı → child 0
+  Bit 2: mask 1 → P1'den 1 alındı → child 1
+  Bit 3: mask 0 → P2'den 0 alındı → child 0
+  Bit 4: mask 0 → P2'den 1 alındı → child 1
+
+İlk 5 child biti: 10101
+Tam child       : 101011001011010101011100100100111
+
+
+5) CHILD'IN FITNESS SONUCU
+---------------------------
+
+Child'ın aktive ettiği rare net:
+  2279
+
+Child fitness:
+  1
+
+
+6) REPLACEMENT KONTROLÜ
+------------------------
+
+Parent fitness değerleri:
+  P1 = 19
+  P2 = 1
+
+Kötü parent:
+  P2, çünkü fitness 1 < 19
+
+Kontrol:
+  child_fitness >= bad_parent_fitness
+  1 >= 1 → DOĞRU
+
+Sonuç:
+  Child, P2'nin population'daki yerini aldı.
+  Replacement yapıldı.
+
+
+7) BEST FITNESS KONTROLÜ
+-------------------------
+
+Bu iterasyondan önceki best fitness:
+  19
+
+Child fitness:
+  1
+
+Kontrol:
+  1 > 19 → YANLIŞ
+
+Sonuç:
+  Best fitness değişmedi ve 19 olarak kaldı.
+
+
+TEK SATIRLIK ÖZET
+------------------
+
+6 aday → P1=Aday59/fitness19 → P2=Aday53/fitness1
+→ uniform crossover → child fitness1 → P2 replacement → best değişmedi.
